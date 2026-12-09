@@ -1,5 +1,10 @@
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { MessageCircle, GraduationCap, Target, ChevronRight } from "lucide-react";
+import {
+  MessageCircle,
+  GraduationCap,
+  Target,
+  ChevronRight,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import UserLogin from "@/components/UserLogin";
@@ -112,10 +117,23 @@ const AiAstrologerDetails = () => {
         <div className="w-full mx-auto">
           {/* BREADCRUMB */}
           <nav className="flex items-center text-sm mb-6 overflow-x-auto whitespace-nowrap scrollbar-hide text-gray-600 font-medium">
-            <Link to="/" className=" transition-colors cursor-pointer">Home</Link>
-            <ChevronRight className="w-4 h-4 flex-shrink-0 text-gray-400" strokeWidth={2.5} />
-            <Link to="/chat/all-ai-astrologer" className="text-amber-600 transition-colors cursor-pointer">Astrologers</Link>
-            <ChevronRight className="w-4 h-4 flex-shrink-0 text-gray-400" strokeWidth={2.5} />
+            <Link to="/" className=" transition-colors cursor-pointer">
+              Home
+            </Link>
+            <ChevronRight
+              className="w-4 h-4 flex-shrink-0 text-gray-400"
+              strokeWidth={2.5}
+            />
+            <Link
+              to="/chat/all-ai-astrologer"
+              className="text-amber-600 transition-colors cursor-pointer"
+            >
+              Astrologers
+            </Link>
+            <ChevronRight
+              className="w-4 h-4 flex-shrink-0 text-gray-400"
+              strokeWidth={2.5}
+            />
             <span className=" text-amber-600 truncate">{astro.name}</span>
           </nav>
 
@@ -148,7 +166,15 @@ const AiAstrologerDetails = () => {
               <div className="space-y-3 md:space-y-5">
                 <p className="text-sm sm:text-base font-bold text-gray-800">
                   <span className="font-bold text-amber-900">Expertise:</span>{" "}
-                  {astro.expertises[0].name}
+                  {/* {astro.expertises[0].name} */}
+                  {astro.expertises.map((tag, i) => (
+                    <span
+                      key={i}
+                      className="text-sm px-1 py-1"
+                    >
+                      <span>{tag.name}{i !== astro.expertises.length - 1 ? ", " : ""}</span>
+                    </span>
+                  ))}
                 </p>
                 <p className="text-sm sm:text-base">
                   <span className="font-bold text-amber-900">Experience:</span>{" "}
@@ -180,7 +206,6 @@ const AiAstrologerDetails = () => {
                   onClick={handleChatClick}
                   className="w-full sm:w-auto h-14 md:h-[70px] bg-gradient-to-r from-amber-500 to-orange-500 rounded-full text-white font-bold flex items-center justify-center gap-2 hover:from-amber-600 hover:to-orange-600 transition-colors px-8 md:px-10 cursor-pointer shadow-md"
                 >
-                 
                   <>
                     <MessageCircle className="w-6 h-6 md:w-7 md:h-7" />
                     Chat Now
