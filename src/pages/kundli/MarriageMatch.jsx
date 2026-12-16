@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import useAstrologyQuery from "@/hooks/useAstrologyQuery";
 import { astrologyError, createAstrology, createGuestMarriageMatch } from "@/lib/personalAstrology";
 
-const emptyBirth = { name: "", date: "", time: "", place: null, useProfile: false };
+const emptyBirth = { name: "", date: "", time: "", place: null };
 const partnerLabels = { boy: "Groom / Boy", girl: "Bride / Girl" };
 const deviceKey = "astrotring.savedMarriageMatches.v1";
 function readDeviceMatches() {
@@ -25,7 +25,6 @@ const birthFields = [
 ];
 
 function partnerPayload(partner) {
-  if (partner.useProfile) return { use_profile: true };
   return {
     name: partner.name.trim(),
     date: partner.date,
@@ -104,9 +103,7 @@ function MarriageMatches({ hasAccount }) {
 
   async function calculate(event) {
     event.preventDefault();
-    const missingLocation = Object.keys(partners).find(
-      (key) => !partners[key].useProfile && !partners[key].place
-    );
+    const missingLocation = Object.keys(partners).find((key) => !partners[key].place);
     if (missingLocation) {
       setError(
         `Choose the ${partnerLabels[missingLocation].toLowerCase()}’s birthplace from the suggestions.`
@@ -151,19 +148,22 @@ function MarriageMatches({ hasAccount }) {
           <form
             onSubmit={calculate}
             autoComplete="off"
-            className="rounded-3xl border border-amber-200 bg-white p-4 shadow-sm sm:p-6"
+            className={`min-w-0 rounded-3xl border border-amber-200 bg-white p-4 shadow-sm sm:p-6 ${
+              summary ? "xl:sticky xl:top-28 xl:max-h-[calc(100dvh-8rem)] xl:overflow-y-auto" : ""
+            }`}
           >
             <h2 className="mb-5 text-xl font-bold text-slate-900">Birth details</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               {Object.entries(partnerLabels).map(([key, label]) => {
                 const partner = partners[key];
-                const other = key === "boy" ? partners.girl : partners.boy;
 
                 return (
                   <fieldset
                     key={key}
                     disabled={working}
-                    className="min-w-0 rounded-2xl border border-amber-100 bg-amber-50/55 px-4 pb-4"
+                    className={`min-w-0 rounded-2xl border px-3 pb-4 sm:px-4 ${
+                      key === "boy" ? "border-indigo-200 bg-indigo-50/45" : "border-rose-200 bg-rose-50/45"
+                    }`}
                   >
                     <legend className="px-1.5 text-sm font-semibold text-amber-950">
                       <span className="inline-flex items-center gap-2">
@@ -174,54 +174,36 @@ function MarriageMatches({ hasAccount }) {
                       </span>
                     </legend>
 
-                    {(index.data?.profile_ready || partner.useProfile) && (
-                      <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium text-amber-950">
-                        <input
-                          type="checkbox"
-                          className="size-4 accent-amber-700"
-                          checked={partner.useProfile}
-                          disabled={other.useProfile}
-                          onChange={(event) => updatePartner(key, "useProfile", event.target.checked)}
-                        />
-                        Use my saved birth details
-                      </label>
-                    )}
-
-                    {!partner.useProfile && (
-                      <div className="mt-1 grid gap-3">
-                        {birthFields.map(({ name, label: fieldLabel, type, placeholder }) => (
-                          <label
-                            key={name}
-                            className="grid min-w-0 gap-1.5 text-sm font-medium text-slate-700"
-                          >
-                            {fieldLabel}
-                            <Input
-                              type={type}
-                              required
-                              step={type === "time" ? 1 : undefined}
-                              maxLength={type === "text" ? 150 : undefined}
-                              min={type === "date" ? "1800-01-01" : undefined}
-                              max={type === "date" ? today : undefined}
-                              placeholder={placeholder}
-                              value={partner[name]}
-                              onChange={(event) => updatePartner(key, name, event.target.value)}
-                              className="h-11 min-w-0 rounded-xl border-amber-200/90 bg-white text-slate-900"
-                            />
-                          </label>
-                        ))}
-                        <BirthPlacePicker
-                          value={partner.place}
-                          onChange={(place) => updatePartner(key, "place", place)}
-                        />
-                        {partner.place && (
-                          <p className="text-xs text-slate-600">
-                            Lat {partner.place.latitude} · Lon {partner.place.longitude} · UTC
-                            {Number(partner.place.timezone) >= 0 ? "+" : ""}
-                            {partner.place.timezone}
-                          </p>
-                        )}
-                      </div>
-                    )}
+                    <div className="mt-1 grid gap-3">
+                      {birthFields.map(({ name, label: fieldLabel, type, placeholder }) => (
+                        <label key={name} className="grid min-w-0 gap-1.5 text-sm font-medium text-slate-700">
+                          {fieldLabel}
+                          <Input
+                            type={type}
+                            required
+                            step={type === "time" ? 1 : undefined}
+                            maxLength={type === "text" ? 150 : undefined}
+                            min={type === "date" ? "1800-01-01" : undefined}
+                            max={type === "date" ? today : undefined}
+                            placeholder={placeholder}
+                            value={partner[name]}
+                            onChange={(event) => updatePartner(key, name, event.target.value)}
+                            className="h-11 min-w-0 w-full rounded-xl border-slate-200 bg-white text-base text-slate-900"
+                          />
+                        </label>
+                      ))}
+                      <BirthPlacePicker
+                        value={partner.place}
+                        onChange={(place) => updatePartner(key, "place", place)}
+                      />
+                      {partner.place && (
+                        <p className="text-xs text-slate-600">
+                          Lat {partner.place.latitude} · Lon {partner.place.longitude} · UTC
+                          {Number(partner.place.timezone) >= 0 ? "+" : ""}
+                          {partner.place.timezone}
+                        </p>
+                      )}
+                    </div>
                   </fieldset>
                 );
               })}
@@ -238,7 +220,7 @@ function MarriageMatches({ hasAccount }) {
             <Button
               type="submit"
               disabled={working}
-              className="mt-5 h-11 bg-linear-to-r from-amber-300 to-orange-400 px-5 font-semibold text-slate-950 hover:brightness-95"
+              className="mt-5 h-12 w-full cursor-pointer rounded-xl bg-linear-to-r from-amber-300 to-orange-400 px-5 font-semibold text-slate-950 transition hover:brightness-95"
             >
               {working ? "Calculating match…" : "Calculate match"}
               <ArrowRight aria-hidden="true" className="size-4" />
