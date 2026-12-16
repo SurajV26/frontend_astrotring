@@ -1,7 +1,7 @@
 import axios from "axios";
 
 export const api = axios.create({
-    baseURL: "https://backend.astrotring.com/api"
+    baseURL: import.meta.env.VITE_API_BASE_URL || "https://backend.astrotring.com/api"
 })
 
 api.interceptors.request.use((config) => {

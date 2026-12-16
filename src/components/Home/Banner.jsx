@@ -1,21 +1,29 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
-  ArrowUpRight,
-  Check,
+  FileText,
+  HeartHandshake,
   MoveRight,
+  Orbit,
+  ShoppingBag,
 } from "lucide-react";
 
 
 import HeroTaramandal from "./HeroTaramandal";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
+
+const shortcuts = [
+  { label: "Marriage Match", Icon: HeartHandshake, to: "/marriage-match" },
+  { label: "Yearly Forecast", Icon: FileText, to: "/astrology-reports" },
+  { label: "Dosha", Icon: Orbit, to: "/services/mangal-dosh" },
+  { label: "Shop", Icon: ShoppingBag, to: "https://astrotring.shop", target: "_blank" },
+];
+
+const shortcutClass = "group flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-full px-1 py-1 text-left text-sm font-medium leading-tight text-slate-700 transition-colors hover:bg-amber-100 hover:text-amber-950 active:bg-amber-200/70 focus-visible:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700 sm:gap-3 sm:text-base";
 
 const Banner = () => {
   const navigate = useNavigate();
-  const dispatch = useDispatch();
-  const { allAiAstrologers, isFetchingAllAiAstrologers } = useSelector(
-    (state) => state.aiChat,
-  );
+  const allAiAstrologers = useSelector((state) => state.aiChat.allAiAstrologers);
 
   const allAiAstrologersSlice = allAiAstrologers?.slice(0, 3);
 
@@ -48,13 +56,6 @@ const Banner = () => {
       window.removeEventListener("resize", updateWheelSize);
     };
   }, []);
-
-  const features = [
-    "Career Guidance",
-    "Business Growth",
-    "Future Clarity",
-    "Relationships",
-  ];
 
   return (
     <section className="relative w-full overflow-hidden py-10 sm:py-12 md:py-14 lg:py-16">
@@ -107,33 +108,32 @@ const Banner = () => {
               AI Astrology Chat
             </p>
 
-            {/* Features */}
-            <div className="mt-8 grid grid-cols-2 gap-y-4 sm:grid-cols-2 sm:gap-x-6 w-full max-w-lg">
-              {features.map((feature) => (
-                <div
-                  key={feature}
-                  className="flex items-center gap-3"
-                >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-400/35">
-                    <Check
-                      className="h-4 w-4 text-amber-600"
-                      strokeWidth={2}
-                    />
-                  </span>
+            <div id="kundli-and-reports" className="mt-7 grid w-full max-w-lg scroll-mt-24 grid-cols-2 gap-x-3 gap-y-1 sm:mt-8 sm:gap-x-6">
+              {shortcuts.map((shortcut) => {
+                const { label, Icon, to, target } = shortcut;
 
-                  <span className="text-sm font-light tracking-wide text-gray-600 sm:text-base">
-                    {feature}
-                  </span>
-                </div>
-              ))}
-
+                return (
+                  <Link
+                    key={label}
+                    to={to}
+                    target={target}
+                    rel={target ? "noopener noreferrer" : undefined}
+                    className={shortcutClass}
+                  >
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-amber-200/75 text-amber-900 transition-colors group-hover:bg-amber-300 group-focus-visible:bg-amber-300 sm:size-8">
+                      <Icon aria-hidden="true" className="size-4" />
+                    </span>
+                    <span>{label}</span>
+                  </Link>
+                );
+              })}
             </div>
 
             {/* CTA */}
             <button
               type="button"
               onClick={() => navigate("/chat/all-ai-astrologer")}
-              className="group mt-9 inline-flex cursor-pointer items-center gap-3 rounded-full bg-gradient-to-r from-amber-300 to-orange-400 px-6 py-3.5 text-sm font-semibold text-gray-900 hover:scale-[0.98] sm:px-7 sm:py-4 sm:text-base"
+              className="group mt-8 inline-flex cursor-pointer items-center gap-3 rounded-full bg-gradient-to-r from-amber-300 to-orange-400 px-6 py-3.5 text-sm font-semibold text-gray-900 hover:scale-[0.98] sm:px-7 sm:py-4 sm:text-base"
             >
 
 
