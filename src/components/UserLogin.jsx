@@ -31,7 +31,7 @@ import {
   userResendLoginOtp,
 } from "@/redux/slice/UserAuth";
 import { useCountryCodes } from "@/hooks/useCountryCodes";
-import axios from "axios";
+import { fetchBirthLocations } from "@/lib/personalAstrology";
 
 /* ---------------- ZOD SCHEMAS ---------------- */
 
@@ -204,13 +204,7 @@ const UserLogin = ({ ele, defaultOpen = false, onOpenChange }) => {
 
     setIsLoadingSuggestions(true);
     try {
-      const response = await axios.get(
-        `https://jagannatha-hora-359167915530.europe-west1.run.app/location/autocomplete?q=${encodeURIComponent(query)}`,
-      );
-
-
-      const data = response.data;
-      setPlaceSuggestions(data.results || []);
+      setPlaceSuggestions(await fetchBirthLocations(query));
       setShowSuggestions(true);
     } catch (error) {
       console.error("Failed to fetch place suggestions:", error);

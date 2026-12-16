@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -16,38 +16,22 @@ import { useDispatch, useSelector } from "react-redux";
 import { ClipLoader } from "react-spinners";
 import { userProfile, userUpdate } from "@/redux/slice/UserAuth";
 import { Card, CardContent } from "../ui/card";
+import BirthPlacePicker from "@/components/kunclicomponent/BirthPlacePicker";
 
-const UpdateUser = () => {
-  const { user, loading } = useSelector((state) => state.userAuth);
+function ProfileEditor({ user, loading }) {
   const dispatch = useDispatch();
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    mobile: "",
-    address: "",
-    dob: "",
-    birth_time: "",
-    birth_place: "",
-    gender: "",
-    about: "",
-  });
-
-  /* ---------------- Sync Redux User ---------------- */
-  useEffect(() => {
-    if (user) {
-      setFormData({
-        name: user.name || "",
-        email: user.email || "",
-        mobile: user.mobile || "",
-        address: user.address || "",
-        dob: user.dob || "",
-        birth_time: user.birth_time || "",
-        birth_place: user.birth_place || "",
-        gender: user.gender || "",
-        about: user.about || "",
-      });
-    }
-  }, [user]);
+  const [formError, setFormError] = useState("");
+  const [formData, setFormData] = useState(() => ({
+    name: user.name || "",
+    email: user.email || "",
+    mobile: user.mobile || "",
+    address: user.address || "",
+    dob: user.dob?.slice(0, 10) || "",
+    birth_time: user.birth_time || "",
+    birth_place: user.birth_place || "",
+    gender: user.gender || "",
+    about: user.about || "",
+  }));
 
   /* ---------------- HANDLERS ---------------- */
   const handleChange = (e) => {
@@ -61,13 +45,19 @@ const UpdateUser = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log("Updated User:", formData);
+    const { birth_place, ...profile } = formData;
+    if (birth_place === null) {
+      setFormError("Choose a birthplace from the city suggestions.");
+      return;
+    }
+    setFormError("");
+    const payload = birth_place && typeof birth_place === "object" ? { ...profile, birth_place } : profile;
 
     try {
-      await dispatch(userUpdate(formData)).unwrap();
+      await dispatch(userUpdate(payload)).unwrap();
       await dispatch(userProfile()).unwrap();
     } catch (error) {
-      console.log(error);
+      setFormError(typeof error === "string" ? error : "Could not save your profile. Please try again.");
     }
   };
 
@@ -101,6 +91,7 @@ const UpdateUser = () => {
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-6">
+              {formError && <p role="alert" className="text-sm text-red-800">{formError}</p>}
               {/* Row 1 */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
@@ -169,6 +160,7 @@ const UpdateUser = () => {
                   <Label className="mb-2">Time of Birth</Label>
                   <Input
                     type="time"
+                    step="1"
                     name="birth_time"
                     value={formData.birth_time}
                     onChange={handleChange}
@@ -179,11 +171,9 @@ const UpdateUser = () => {
               {/* Row 3 */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <Label className="mb-2">Birth Place</Label>
-                  <Input
-                    name="birth_place"
+                  <BirthPlacePicker
                     value={formData.birth_place}
-                    onChange={handleChange}
+                    onChange={(birth_place) => setFormData((current) => ({ ...current, birth_place }))}
                   />
                 </div>
 
@@ -221,6 +211,26 @@ const UpdateUser = () => {
       </div>
     </section>
   );
-};
+}
 
-export default AuthHOC(UpdateUser);
+export default function UpdateUser() {
+  const { user, loading, error } = useSelector((state) => state.userAuth);
+  const dispatch = useDispatch();
+
+  return (
+    <AuthHOC>
+      {user ? (
+        <ProfileEditor key={user.id} user={user} loading={loading} />
+      ) : (
+        <div className="mx-auto max-w-xl px-5 py-14 text-center">
+          {loading ? <ClipLoader size={40} /> : (
+            <>
+              <p className="mb-3 text-sm text-slate-600">{error || "Load your profile to edit your birth details."}</p>
+              <Button type="button" onClick={() => dispatch(userProfile())}>Load profile</Button>
+            </>
+          )}
+        </div>
+      )}
+    </AuthHOC>
+  );
+}
