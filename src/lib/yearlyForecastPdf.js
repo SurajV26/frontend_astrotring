@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { monthlyReading } from "./monthlyReading";
 import regularFont from "@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-400-normal.woff2?url";
 import boldFont from "@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-600-normal.woff2?url";
 import { astrologyName, forecastLabels, forecastMonthName } from "@/lib/forecastLanguage";
@@ -230,9 +231,11 @@ export async function createYearlyForecastPdf(report, onPage) {
   }
 
   for (const month of content.months) {
-    book.page(forecastMonthName(month.month, language));
-    if (month.title) book.write(month.title, { size: 15, bold: true, color: gold });
-    book.write(month.text);
+    book.page(null);
+    book.y = 36;
+    book.write(forecastMonthName(month.month, language), { size: 18, bold: true, color: plum, gap: 2 });
+    if (month.title) book.write(month.title, { size: 13, bold: true, color: gold, gap: 2 });
+    book.write(month.text, { size: 10, gap: 3 });
     const transit = report.transits?.find((entry) => entry.month === Number(month.month));
     const planets = transit?.planets?.filter((entry) => ["Jupiter", "Saturn", "Rahu", "Ketu"].includes(entry.planet));
     const hindi = language === "hi";
@@ -247,17 +250,27 @@ export async function createYearlyForecastPdf(report, onPage) {
       book.write(events.join("     /     "), { size: 10 });
     } else if (planets?.length) {
       const summary = planets.map(({ planet, sign }) => `${astrologyName(planet, language)} - ${astrologyName(sign, language)}`).join("  ·  ");
-      book.paragraph(`${copy.transit} · ${transit.date}`, summary);
+      book.write(`${copy.transit} · ${transit.date} · ${summary}`, { size: 9, bold: true, color: gold, gap: 2 });
     }
-    const sections = Object.entries(copy.monthly).filter(([key]) => month[key]);
-    if (month.action) sections.push(["action", month.career ? (hindi ? "इस महीने का उपाय" : "Monthly remedy") : copy.focus]);
-    const columns = sections.length > 1 ? 2 : 1;
-    const width = columns === 2 ? 79 : columnWidth;
-    for (let offset = 0; offset < sections.length; offset += columns) {
-      const cards = sections.slice(offset, offset + columns).map(([key, label]) => ({
-        key, label, lines: book.lines(month[key], width - 8, 10),
-      }));
-      const height = 12 + Math.max(...cards.map(card => card.lines.length)) * 5;
+    if (!month.career && month.action) book.write(month.action, { size: 10, bold: true });
+    const reading = monthlyReading(month, transit, language, content.remedies);
+    const sections = Object.entries(copy.monthly);
+    sections.push(["action", hindi ? "वैदिक उपाय" : "Vedic Remedies"]);
+    const width = 79;
+    let rows;
+    for (const size of [10.5, 10, 9.5, 9]) {
+      rows = [];
+      for (let offset = 0; offset < sections.length; offset += 2) {
+        const cards = sections.slice(offset, offset + 2).map(([key, label]) => ({
+          key, label, lines: book.lines(reading[key], width - 8, size),
+        }));
+        const spacing = size * 0.44;
+        const height = 11 + Math.max(...cards.map(card => card.lines.length)) * spacing;
+        rows.push({ cards, height, spacing, size });
+      }
+      if (rows.reduce((y, row) => y + row.height + 4, book.y) <= bottom) break;
+    }
+    for (const { cards, height, spacing, size } of rows) {
       if (book.y + height > bottom) book.page(forecastMonthName(month.month, language));
       cards.forEach(({ key, label, lines }, index) => {
         const x = margin + index * (width + 4);
@@ -265,7 +278,7 @@ export async function createYearlyForecastPdf(report, onPage) {
         doc.setDrawColor("#e9d9bc");
         doc.roundedRect(x, book.y - 2, width, height, 2, 2, "FD");
         book.textAt(label, x + 4, book.y + 4, { size: 11, bold: true, color: plum });
-        lines.forEach((line, i) => book.textAt(line, x + 4, book.y + 10 + i * 5, { size: 10 }));
+        lines.forEach((line, i) => book.textAt(line, x + 4, book.y + 10 + i * spacing, { size }));
       });
       book.y += height + 4;
     }

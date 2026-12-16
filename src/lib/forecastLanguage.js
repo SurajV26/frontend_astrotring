@@ -15,7 +15,7 @@ const languages = {
     contents: "Inside your forecast",
     months: "January to December",
     source: "Astrotring",
-    monthly: { career: "Career", business: "Business", finances: "Finances", relationships: "Relationships", wellbeing: "Health and vitality", opportunity: "Opportunity", caution: "What to watch" },
+    monthly: { career: "Career", business: "Business", finances: "Finances", relationships: "Relationships", wellbeing: "Health & Vitality", opportunity: "Opportunities & Peak Dates", caution: "Challenges & Caution Dates" },
   },
   hi: {
     locale: "hi-IN",
@@ -33,7 +33,7 @@ const languages = {
     contents: "इस रिपोर्ट में",
     months: "जनवरी से दिसंबर",
     source: "Astrotring",
-    monthly: { career: "करियर", business: "व्यवसाय", finances: "धन और बचत", relationships: "रिश्ते", wellbeing: "स्वास्थ्य और ऊर्जा", opportunity: "अवसर", caution: "सावधानी" },
+    monthly: { career: "करियर", business: "व्यवसाय", finances: "धन और बचत", relationships: "रिश्ते", wellbeing: "स्वास्थ्य और ऊर्जा", opportunity: "अवसर और प्रमुख तिथियाँ", caution: "चुनौतियाँ और सावधानी की तिथियाँ" },
   },
 };
 
