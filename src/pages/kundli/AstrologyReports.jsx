@@ -128,7 +128,7 @@ function ForecastPdf({ report }) {
   const mounted = useRef(false);
   const blobUrl = useRef("");
   const viewButton = useRef(null);
-  const fileName = `astrotring-forecast-${report.year}-${report.language}.pdf`;
+  const fileName = `${report.birth.name} Personalized Yearly Forecast ${report.year} - ${report.language}.pdf`;
 
   useEffect(() => {
     mounted.current = true;
@@ -213,7 +213,7 @@ function ForecastPdf({ report }) {
         >
           <DialogHeader className="pr-8 text-left">
             <DialogTitle className="text-lg text-slate-900">
-              {report.year} Personalized Yearly Forecast
+              {report.birth.name} Personalized Yearly Forecast {report.year}
             </DialogTitle>
             <DialogDescription>
               {languageOptions[report.language]} PDF

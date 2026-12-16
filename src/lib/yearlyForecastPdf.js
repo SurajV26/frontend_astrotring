@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import ganeshUrl from "../assets/forecast-ganesh.svg?url";
 import { monthlyReading } from "./monthlyReading";
 import regularFont from "@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-400-normal.woff2?url";
 import boldFont from "@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-600-normal.woff2?url";
@@ -45,6 +46,7 @@ function star(doc, x, y, size) {
 function framePage(doc) {
   doc.setFillColor(light);
   doc.rect(0, 0, pageWidth, pageHeight, "F");
+  constellation(doc, pageWidth / 2, pageHeight / 2);
   doc.setDrawColor(frame);
   doc.setLineWidth(0.5);
   doc.rect(10, 10, 190, 277);
@@ -59,20 +61,20 @@ function framePage(doc) {
 }
 
 function constellation(doc, x, y) {
-  doc.setDrawColor(frame);
+  doc.setDrawColor("#f4e8cf");
   doc.setLineWidth(0.35);
-  for (const radius of [14, 22, 29]) doc.circle(x, y, radius);
+  for (const radius of [28, 44, 58]) doc.circle(x, y, radius);
   for (let step = 0; step < 12; step += 1) {
     const angle = step * Math.PI / 6;
-    const dx = Math.cos(angle);
-    const dy = Math.sin(angle);
+    const dx = 2 * Math.cos(angle);
+    const dy = 2 * Math.sin(angle);
     doc.line(x + dx * 22, y + dy * 22, x + dx * 27, y + dy * 27);
     doc.circle(x + dx * 17, y + dy * 17, 0.7);
   }
+  star(doc, x, y, 16);
   star(doc, x, y, 8);
-  star(doc, x, y, 4);
-  star(doc, x - 37, y - 17, 2.5);
-  star(doc, x + 37, y + 16, 2.5);
+  star(doc, x - 74, y - 34, 4);
+  star(doc, x + 74, y + 32, 4);
 }
 
 class ForecastPages {
@@ -87,8 +89,8 @@ class ForecastPages {
     if (!first) this.doc.addPage();
     framePage(this.doc);
     this.y = 40;
-    this.textAt("ASTROTRING", margin, 23, { size: 9, bold: true, color: gold });
-    this.textAt(String(this.report.year), pageWidth - margin, 23, { size: 9, bold: true, color: gold, align: "right" });
+    this.textAt("ASTROTRING.COM", margin, 23, { size: 9, bold: true, color: gold });
+    if (!first) this.textAt(String(this.report.year), pageWidth - margin, 23, { size: 9, bold: true, color: gold, align: "right" });
     this.doc.setDrawColor(frame);
     this.doc.line(margin, 28, pageWidth - margin, 28);
     if (title) this.write(title, { size: 23, bold: true, color: plum, gap: 6 });
@@ -189,7 +191,6 @@ class ForecastPages {
       this.doc.setPage(page);
       this.doc.setDrawColor(frame);
       this.doc.line(margin, 272, pageWidth - margin, 272);
-      this.textAt(this.copy.source, margin, 278, { size: 8, color: gold });
       this.textAt(`${page} / ${pages}`, pageWidth - margin, 278, { size: 8, color: gold, align: "right" });
     }
   }
@@ -201,18 +202,23 @@ export async function createYearlyForecastPdf(report, onPage) {
   if (language === "hi" || [birth.name, birth.place].some(needsUnicode)) await loadFonts();
 
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true, putOnlyUsedFonts: true });
-  doc.setProperties({ title: `${year} ${forecastLabels(language).title}`, author: "Astrotring" });
+  doc.setProperties({ title: `${birth.name} ${forecastLabels(language).title} ${year}`, author: "ASTROTRING.COM" });
   if (report.created_at) doc.setCreationDate(new Date(report.created_at));
   const book = new ForecastPages(doc, report, language);
   const copy = book.copy;
 
   book.page(null, true);
-  constellation(doc, pageWidth / 2, 76);
-  book.y = 122;
+  const ganesh = new Image();
+  ganesh.src = ganeshUrl;
+  await ganesh.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 960;
+  canvas.getContext("2d").drawImage(ganesh, 0, 0, 960, 960);
+  doc.addImage(canvas.toDataURL("image/png"), "PNG", 71, 41, 68, 68);
+  book.y = 120;
+  book.write(birth.name, { size: 20, color: gold, bold: true, align: "center", gap: 5 });
   book.write(copy.title, { size: 29, bold: true, color: plum, align: "center", maxWidth: 145, gap: 7 });
   book.write(String(year), { size: 22, bold: true, color: gold, align: "center", gap: 12 });
-  book.write(copy.preparedFor, { size: 10, color: gold, align: "center", gap: 1 });
-  book.write(birth.name, { size: 18, bold: true, align: "center", gap: 16 });
   book.write(copy.contents, { size: 11, bold: true, color: plum, align: "center" });
   book.write([copy.chart, copy.themesTitle, copy.months, ...(content.remedies?.length ? [copy.remedies] : [])].join("  ·  "), { size: 10, align: "center" });
 
@@ -224,10 +230,9 @@ export async function createYearlyForecastPdf(report, onPage) {
   }
   book.write(content.overview, { size: 12 });
 
-  const themes = Object.entries(copy.themes);
-  for (let index = 0; index < themes.length; index += 2) {
-    book.page(themes.slice(index, index + 2).map(([,label]) => label).join(" · "));
-    for (const [key, title] of themes.slice(index, index + 2)) book.paragraph(title, content.themes[key]);
+  for (const [key, title] of Object.entries(copy.themes)) {
+    book.ensure(34);
+    book.paragraph(title, content.themes[key]);
   }
 
   for (const month of content.months) {
@@ -256,16 +261,16 @@ export async function createYearlyForecastPdf(report, onPage) {
     const reading = monthlyReading(month, transit, language, content.remedies);
     const sections = Object.entries(copy.monthly);
     sections.push(["action", hindi ? "वैदिक उपाय" : "Vedic Remedies"]);
-    const width = 79;
+    const width = 78;
     let rows;
     for (const size of [10.5, 10, 9.5, 9]) {
       rows = [];
       for (let offset = 0; offset < sections.length; offset += 2) {
         const cards = sections.slice(offset, offset + 2).map(([key, label]) => ({
-          key, label, lines: book.lines(reading[key], width - 8, size),
+          key, label, lines: book.lines(reading[key], width - 11, size),
         }));
         const spacing = size * 0.44;
-        const height = 11 + Math.max(...cards.map(card => card.lines.length)) * spacing;
+        const height = 14 + Math.max(...cards.map(card => card.lines.length)) * spacing;
         rows.push({ cards, height, spacing, size });
       }
       if (rows.reduce((y, row) => y + row.height + 4, book.y) <= bottom) break;
@@ -273,12 +278,12 @@ export async function createYearlyForecastPdf(report, onPage) {
     for (const { cards, height, spacing, size } of rows) {
       if (book.y + height > bottom) book.page(forecastMonthName(month.month, language));
       cards.forEach(({ key, label, lines }, index) => {
-        const x = margin + index * (width + 4);
+        const x = margin + index * (width + 6);
         doc.setFillColor(key === "action" ? "#faebcc" : key === "opportunity" ? "#eaf3ec" : "#fffdf8");
         doc.setDrawColor("#e9d9bc");
         doc.roundedRect(x, book.y - 2, width, height, 2, 2, "FD");
-        book.textAt(label, x + 4, book.y + 4, { size: 11, bold: true, color: plum });
-        lines.forEach((line, i) => book.textAt(line, x + 4, book.y + 10 + i * spacing, { size }));
+        book.textAt(label, x + 5.5, book.y + 5, { size: 11, bold: true, color: plum });
+        lines.forEach((line, i) => book.textAt(line, x + 5.5, book.y + 12 + i * spacing, { size }));
       });
       book.y += height + 4;
     }
