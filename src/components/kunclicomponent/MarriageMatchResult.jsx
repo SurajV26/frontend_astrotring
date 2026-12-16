@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { motion as Motion, MotionConfig } from "framer-motion";
 import { Check, Download, Save, Share2, UserRound } from "lucide-react";
 
 function Facts({ rows }) {
@@ -27,6 +28,16 @@ export default function MarriageMatchResult({ summary, saved, save }) {
   const [notice, setNotice] = useState("");
   const [copyText, setCopyText] = useState("");
   const [downloading, setDownloading] = useState(false);
+  const [active, setActive] = useState(0);
+  const groups = [
+    [summary.kootas, "Ashtakoota"],
+    [summary.additional ?? [], "Other factors"],
+    [summary.porutham, "Porutham"],
+  ];
+  const full = summary.kootas.filter(([, value]) => {
+    const [points, max] = value.split("/").map(Number);
+    return points === max;
+  }).map(([name]) => name);
   const title = summary.partners.map((partner) => partner.name).join(" & ");
   const fraction = Math.min(1, Math.max(0, summary.maximum > 0 ? summary.score / summary.maximum : 0));
 
@@ -127,19 +138,23 @@ export default function MarriageMatchResult({ summary, saved, save }) {
           </section>
         ))}
       </div>
-      <section className="flex flex-wrap items-center justify-center gap-5 rounded-2xl border border-amber-200 bg-amber-50/65 px-4 py-5">
-        <div
-          className="grid size-24 shrink-0 place-items-center rounded-full"
-          style={{ background: `conic-gradient(#ae6818 ${fraction * 360}deg, #eee3d0 0deg)` }}
-        >
-          <div className="grid size-20 content-center justify-items-center rounded-full bg-white">
+      <MotionConfig reducedMotion="user">
+      <section className="flex flex-wrap items-center gap-5 rounded-2xl bg-linear-to-br from-slate-950 via-indigo-950 to-violet-950 p-6 text-white">
+        <div className="relative grid size-28 shrink-0 place-items-center">
+          <svg viewBox="0 0 100 100" aria-hidden="true" className="absolute inset-0 -rotate-90">
+            <circle cx="50" cy="50" r="44" fill="none" stroke="#ffffff22" strokeWidth="7" />
+            <Motion.circle cx="50" cy="50" r="44" fill="none" stroke="#ffcc65" strokeWidth="7" strokeLinecap="round" initial={{pathLength:0}} animate={{pathLength:fraction}} transition={{duration:0.85}} />
+          </svg>
+          <div className="grid size-20 content-center justify-items-center rounded-full bg-white text-slate-950">
             <strong className="text-2xl leading-tight tabular-nums">{summary.score}</strong>
             <span className="text-xs text-slate-600">/ {summary.maximum}</span>
           </div>
         </div>
-        <div>
-          <h3 className="font-bold">Compatibility score</h3>
-          <p className="mt-1 text-sm text-slate-600">Ashtakoota · {(fraction * 100).toFixed(1)}%{summary.rating && ` · ${summary.rating}`}</p>
+        <div className="min-w-44 flex-1">
+          <h3 className="text-sm text-indigo-100">Ashtakoota compatibility</h3>
+          <p className="my-1 text-2xl font-bold text-amber-200">{(fraction * 100).toFixed(1)}%{summary.rating && ` · ${summary.rating}`}</p>
+          {full.length > 0 && <p className="text-xs leading-relaxed">Full points in {full.join(", ")}.</p>}
+          {summary.south && <p className="mt-2 text-sm text-indigo-100">Porutham · {summary.south.matched_count} of {summary.south.total_porutham} matched</p>}
         </div>
       </section>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -151,29 +166,34 @@ export default function MarriageMatchResult({ summary, saved, save }) {
         ))}
       </div>
       <p className="text-sm leading-relaxed text-slate-600">Dosha totals describe each chart separately. The compatibility score adds up the eight Koota scores below.</p>
-      {[
-        [summary.kootas, "North Indian · Ashtakoota"],
-        [summary.additional ?? [], "Additional compatibility factors"],
-        [summary.porutham, "South Indian · Porutham"],
-      ].map(
+      <div className="flex flex-wrap gap-1 rounded-2xl bg-slate-100 p-1">
+        {groups.map(([rows,label], index) => rows.length > 0 && (
+          <button type="button" key={label} aria-pressed={index === active} onClick={() => setActive(index)}
+            className="flex-1 cursor-pointer whitespace-nowrap rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 transition-colors hover:bg-white aria-pressed:bg-indigo-950 aria-pressed:text-white">
+            {label} · {rows.length}
+          </button>
+        ))}
+      </div>
+      {groups.map(
         ([rows, label], index) =>
-          rows.length > 0 && (
-            <details key={label} open={index === 0} className="rounded-2xl border border-slate-200 px-4 py-3">
-              <summary className="cursor-pointer font-semibold">{label}</summary>
+          rows.length > 0 && active === index && (
+            <Motion.section key={label} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:0.25}}>
               {index === 2 && summary.south && <p className="mt-3 text-sm">{summary.south.matched_count} of {summary.south.total_porutham} matched · {summary.south.percentage}% · {summary.south.rating}</p>}
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {rows.map(([name, value, meaning, facts, prompt]) => (
-                  <section key={name} className="rounded-xl border border-amber-100 bg-amber-50/40 p-3 text-sm">
+                  <section key={name} className="rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm transition hover:border-amber-300 hover:shadow-md motion-safe:hover:-translate-y-0.5">
                     <div className="flex flex-wrap justify-between gap-1 font-semibold"><h4>{name}</h4><span className="text-amber-900">{value}</span></div>
+                    {index === 0 && <progress aria-label={name} value={Number(value.split("/")[0])} max={Number(value.split("/")[1]) || 1} className="my-2 block h-1.5 w-full overflow-hidden rounded-full accent-amber-500" />}
                     <p className="mt-1 text-slate-600">{meaning}</p>
                     {facts && <p className="mt-2 text-xs font-medium leading-relaxed">{facts}</p>}
                     {prompt && <p className="mt-3 border-t border-amber-200 pt-2 text-xs leading-relaxed text-slate-700">{prompt}</p>}
                   </section>
                 ))}
               </div>
-            </details>
+            </Motion.section>
           )
       )}
+      </MotionConfig>
     </article>
   );
 }
