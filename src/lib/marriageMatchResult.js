@@ -15,6 +15,40 @@ const meanings = {
   raasi: ["Rashi", "Compatibility between the two Moon signs"],
 };
 
+const readings = {
+  Varna: ["Shared values can help you honour each other's traditions.", "Family customs may differ. Decide which traditions matter most to each of you."],
+  Vashya: ["The reading favours mutual cooperation.", "One partner may prefer to lead. Agree on how both voices will be heard."],
+  Gana: ["Your temperaments are traditionally considered harmonious.", "Different reactions under stress deserve attention. Agree on how to pause and return to a disagreement."],
+  "Dina / Tara": ["The birth-star pairing favours a shared daily rhythm.", "Your rhythms may differ. Make room for both rest and time together."],
+  Yoni: ["This pairing suggests ease in expressing affection.", "Discuss comfort, consent and affection without assuming identical needs."],
+  "Graha Maitri": ["The Moon-sign rulers suggest ease in understanding each other.", "You may approach decisions differently. Check what the other person meant before responding."],
+  Bhakoot: ["The Moon-sign relationship favours shared household goals.", "A zero here flags a traditional Bhakoot Dosha. Review family priorities and shared commitments together."],
+  Nadi: ["The traditional Nadi check is satisfied.", "A zero here flags Nadi Dosha in this calculation. A full chart review can examine exceptions."],
+};
+
+export function gunaReading(rows) {
+  return rows.map(([name, score, meaning, facts, prompt]) => {
+    const [points, max] = score.split("/").map(Number);
+    const level = points === max ? "Full" : points > 0 ? "Partial" : "Review";
+    const advice = readings[name]?.[points === max ? 0 : 1];
+    return { name, score, meaning, facts, level, advice: advice || prompt, points, max };
+  });
+}
+
+export function doshaReading(partner, language = "en") {
+  const hindi = language === "hi";
+  const themes = ["pride and recognition", "conflict and impatience", "patience and responsibility", "uncertainty and changing expectations"];
+  const scores = partner.dosha.slice(0, 4).map(([, value]) => value == null ? NaN : Number(value));
+  const peak = Math.max(...scores);
+  if (!Number.isFinite(peak)) return hindi ? "सभी ग्रहों के अंक उपलब्ध नहीं हैं।" : "Some planet scores are unavailable.";
+  if (!peak) return hindi ? "इस गणना में चारों के अंक शून्य हैं।" : "All four planet scores are zero in this chart.";
+  if (hindi) {
+    const notes = ["सूर्य · सम्मान की अपेक्षाओं", "मंगल · मतभेद सुलझाने के तरीकों", "शनि · धैर्य और जिम्मेदारियों", "राहु–केतु · बदलती अपेक्षाओं"];
+    return scores.flatMap((score, i) => score === peak ? [`${notes[i]} पर बात करें। इस घटक के ${score} अंक हैं।`] : []).join(" ");
+  }
+  return scores.flatMap((score, i) => score === peak ? [`${partner.dosha[i][0]} has the highest score (${score}). You may find it helpful to talk about ${themes[i]}.`] : []).join(" ");
+}
+
 function poruthamResult(factor) {
   const matched = typeof factor === "boolean" ? factor : factor?.result;
   if (factor?.quality) return factor.quality;
@@ -45,6 +79,8 @@ export function describeMatch(match) {
     return {
       role: key === "boy" ? "Groom" : "Bride",
       name: birth.name,
+      starNumber: chart?.nakshatra_number,
+      signNumber: chart?.raasi_number,
       details: [
         ["Date of birth", birth.date],
         ["Time of birth", birth.time],
@@ -64,6 +100,9 @@ export function describeMatch(match) {
   });
   return {
     partners,
+    beeja: result.beeja_rasi,
+    kshetra: result.kshetra_rasi,
+    percentage: score.percentage,
     score: score.total_score,
     maximum: score.max_possible_score ?? 36,
     rating: score.rating,
