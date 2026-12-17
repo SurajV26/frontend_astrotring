@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import AstrologyToolLayout from "@/components/kunclicomponent/AstrologyToolLayout";
 import AstrologyAccountGate from "@/components/kunclicomponent/AstrologyAccountGate";
+import PdfLanguageSwitch from "@/components/kunclicomponent/PdfLanguageSwitch";
 import {
   Dialog,
   DialogContent,
@@ -297,12 +298,7 @@ export default function DeepVedicReports() {
                   {error}
                 </p>
               )}
-              <fieldset className="flex flex-wrap items-center gap-2" aria-label="PDF language">
-                <legend className="mb-2 text-sm font-semibold text-slate-900">PDF language</legend>
-                {[["en", "English"], ["hi", "हिंदी"]].map(([value, label]) => (
-                  <button key={value} type="button" onClick={() => { setLanguage(value); if (value === "en") setPendingHindi(false); }} aria-pressed={language === value} className={`min-h-10 cursor-pointer rounded-full border px-4 text-sm font-semibold ${language === value ? "border-amber-500 bg-amber-100 text-amber-950" : "border-slate-200 bg-white text-slate-600 hover:border-amber-300"}`}>{label}</button>
-                ))}
-              </fieldset>
+              <PdfLanguageSwitch value={language} onChange={(value) => { setLanguage(value); if (value === "en") setPendingHindi(false); }} />
               <div className="flex flex-wrap gap-2">
                 {currentReport?.status === "ready" && language === "hi" && !currentReport.content_hi && currentReport.hindi_status === "processing" ? (
                   <p role="status" className="flex items-center gap-2 text-sm text-amber-950"><LoaderCircle className="size-4 animate-spin" /> Preparing your Hindi PDF. You can return later.</p>
