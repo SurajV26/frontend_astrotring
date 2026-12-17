@@ -1,25 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
-  FileText,
-  HeartHandshake,
+  Check,
   MoveRight,
-  Orbit,
-  ShoppingBag,
 } from "lucide-react";
 
 
 import HeroTaramandal from "./HeroTaramandal";
 import { useSelector } from "react-redux";
 
-const shortcuts = [
-  { label: "Marriage Match", Icon: HeartHandshake, to: "/marriage-match" },
-  { label: "Yearly Forecast", Icon: FileText, to: "/astrology-reports" },
-  { label: "Dosha", Icon: Orbit, to: "/services/mangal-dosh" },
-  { label: "Shop", Icon: ShoppingBag, to: "https://astrotring.shop", target: "_blank" },
-];
-
-const shortcutClass = "group flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-full px-1 py-1 text-left text-sm font-medium leading-tight text-slate-700 transition-colors hover:bg-amber-100 hover:text-amber-950 active:bg-amber-200/70 focus-visible:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700 sm:gap-3 sm:text-base";
+const topics = ["Career Guidance", "Business Growth", "Future Clarity", "Relationships"];
 
 const Banner = () => {
   const navigate = useNavigate();
@@ -109,24 +99,14 @@ const Banner = () => {
             </p>
 
             <div id="kundli-and-reports" className="mt-7 grid w-full max-w-lg scroll-mt-24 grid-cols-2 gap-x-3 gap-y-1 sm:mt-8 sm:gap-x-6">
-              {shortcuts.map((shortcut) => {
-                const { label, Icon, to, target } = shortcut;
-
-                return (
-                  <Link
-                    key={label}
-                    to={to}
-                    target={target}
-                    rel={target ? "noopener noreferrer" : undefined}
-                    className={shortcutClass}
-                  >
-                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-amber-200/75 text-amber-900 transition-colors group-hover:bg-amber-300 group-focus-visible:bg-amber-300 sm:size-8">
-                      <Icon aria-hidden="true" className="size-4" />
-                    </span>
-                    <span>{label}</span>
-                  </Link>
-                );
-              })}
+              {topics.map((label) => (
+                <div key={label} className="flex min-h-11 min-w-0 items-center gap-3 px-1 py-1 text-sm font-medium leading-tight text-slate-600 sm:text-base">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-amber-200/75 text-amber-700 sm:size-8">
+                    <Check aria-hidden="true" className="size-4" strokeWidth={2} />
+                  </span>
+                  <span>{label}</span>
+                </div>
+              ))}
             </div>
 
             {/* CTA */}

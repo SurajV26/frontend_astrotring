@@ -32,6 +32,7 @@ const Home = lazy(() => import("./pages/Home"));
 const FreeKundli = lazy(() => import("./pages/kundli/FreeKundli"));
 const MarriageMatch = lazy(() => import("./pages/kundli/MarriageMatch"));
 const AstrologyReports = lazy(() => import("./pages/kundli/AstrologyReports"));
+const DeepVedicReports = lazy(() => import("./pages/kundli/DeepVedicReports"));
 const Blog = lazy(() => import("./pages/Blog/Blog"));
 const BlogDetails = lazy(() => import("./pages/Blog/BlogDetails"));
 const ChatWithAstro = lazy(() => import("./pages/chatwithAstro/ChatWithAstro"));
@@ -151,6 +152,7 @@ const App = () => {
             <Route path="/free-kundli" element={<FreeKundli />} />
             <Route path="/marriage-match" element={<MarriageMatch />} />
             <Route path="/astrology-reports" element={<AstrologyReports />} />
+            <Route path="/deep-vedic-reports" element={<DeepVedicReports />} />
             <Route path="/update-user" element={<UpdateUser />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route
