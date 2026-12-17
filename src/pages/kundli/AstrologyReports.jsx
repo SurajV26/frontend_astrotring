@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -10,6 +10,7 @@ import {
 import { Link } from "react-router-dom";
 import AstrologyAccountGate from "@/components/kunclicomponent/AstrologyAccountGate";
 import AstrologyToolLayout from "@/components/kunclicomponent/AstrologyToolLayout";
+import PdfLanguageSwitch from "@/components/kunclicomponent/PdfLanguageSwitch";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -120,7 +121,7 @@ function GenerationProgress({ report, language, start, starting }) {
   );
 }
 
-function ForecastPdf({ report }) {
+function ForecastPdf({ report, openRequest }) {
   const [viewerOpen, setViewerOpen] = useState(false);
   const [preparing, setPreparing] = useState(null);
   const [url, setUrl] = useState("");
@@ -128,6 +129,7 @@ function ForecastPdf({ report }) {
   const mounted = useRef(false);
   const blobUrl = useRef("");
   const viewButton = useRef(null);
+  const handledOpenRequest = useRef(null);
   const fileName = `${report.birth.name} Personalized Yearly Forecast ${report.year} - ${report.language}.pdf`;
 
   useEffect(() => {
@@ -138,7 +140,7 @@ function ForecastPdf({ report }) {
     };
   }, []);
 
-  async function viewPdf() {
+  const viewPdf = useCallback(async () => {
     if (blobUrl.current) {
       setViewerOpen(true);
       return;
@@ -164,7 +166,14 @@ function ForecastPdf({ report }) {
     } finally {
       if (mounted.current) setPreparing(null);
     }
-  }
+  }, [report]);
+
+  useEffect(() => {
+    if (openRequest?.id === report.id && handledOpenRequest.current !== openRequest.token) {
+      handledOpenRequest.current = openRequest.token;
+      void viewPdf();
+    }
+  }, [openRequest, report.id, viewPdf]);
 
   return (
     <div>
@@ -259,6 +268,8 @@ function YearlyReports() {
   const [requesting, setRequesting] = useState(false);
   const [startRequest, setStartRequest] = useState(null);
   const [error, setError] = useState("");
+  const [openRequest, setOpenRequest] = useState(null);
+  const selectionRef = useRef(null);
   const history = index.data?.history ?? [];
   const year = chosenYear ?? index.data?.default_year;
   const yearOptions = [
@@ -358,8 +369,9 @@ function YearlyReports() {
       {index.data && (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_16rem]">
           <section
+            ref={selectionRef}
             aria-labelledby="forecast-selection"
-            className="rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:p-7"
+            className="scroll-mt-28 rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:p-7"
           >
             <h2
               id="forecast-selection"
@@ -386,24 +398,7 @@ function YearlyReports() {
                   ))}
                 </select>
               </label>
-              <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
-                PDF language
-                <select
-                  value={language}
-                  disabled={requesting}
-                  onChange={(event) => {
-                    setLanguage(event.target.value);
-                    setError("");
-                  }}
-                  className="min-h-11 rounded-xl border border-amber-200 bg-white px-3 text-base text-slate-900"
-                >
-                  {Object.entries(languageOptions).map(([code, label]) => (
-                    <option key={code} value={code}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <PdfLanguageSwitch value={language} disabled={requesting} onChange={(code) => { setLanguage(code); setError(""); }} />
             </div>
 
             {error && (
@@ -451,6 +446,7 @@ function YearlyReports() {
                 <ForecastPdf
                   key={`${report.id}:${report.language}`}
                   report={report}
+                  openRequest={openRequest}
                 />
               </>
             )}
@@ -516,6 +512,8 @@ function YearlyReports() {
                     onClick={() => {
                       setChosenYear(item.year);
                       setError("");
+                      setOpenRequest({ id: item.id, token: crypto.randomUUID() });
+                      selectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
                     }}
                     className="flex min-h-10 w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-sm font-semibold text-slate-800 hover:bg-amber-100 aria-pressed:bg-white aria-pressed:text-amber-950"
                   >

@@ -2,6 +2,7 @@ import { doshaReading, gunaReading } from "@/lib/marriageMatchResult";
 import { useState } from "react";
 import { motion as Motion, MotionConfig } from "framer-motion";
 import { Check, Download, Save, Share2, UserRound } from "lucide-react";
+import PdfLanguageSwitch from "./PdfLanguageSwitch";
 
 function Facts({ rows }) {
   return (
@@ -82,13 +83,7 @@ export default function MarriageMatchResult({ summary, saved, save }) {
           <p className="mt-1 wrap-break-word text-sm text-slate-600">{title}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-sm font-medium text-slate-700 max-sm:w-full">
-            PDF language
-            <select className="min-h-10 rounded-xl border border-amber-200 bg-white px-2 text-base" value={language} disabled={downloading} onChange={event => setLanguage(event.target.value)}>
-              <option value="en">English</option>
-              <option value="hi">हिंदी</option>
-            </select>
-          </label>
+          <PdfLanguageSwitch value={language} onChange={setLanguage} disabled={downloading} className="max-sm:w-full" />
           <button
             type="button"
             aria-label="Share match summary"
