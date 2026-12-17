@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import {
   ArrowRight,
@@ -42,6 +42,9 @@ export default function DeepVedicReports() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [error, setError] = useState("");
   const [showLogin, setShowLogin] = useState(false);
+  const [language, setLanguage] = useState("en");
+  const [pendingHindi, setPendingHindi] = useState(false);
+  const hindiStarting = useRef(false);
   const history = useAstrologyQuery(loggedIn ? "deep-vedic-reports" : null);
   const { refresh: refreshHistory } = history;
   const currentReport =
@@ -53,7 +56,7 @@ export default function DeepVedicReports() {
     if (
       !selected ||
       !currentReport?.id ||
-      currentReport.status !== "processing"
+      currentReport.status !== "processing" && !(language === "hi" && currentReport.hindi_status === "processing")
     )
       return;
     let alive = true;
@@ -63,7 +66,16 @@ export default function DeepVedicReports() {
           `deep-vedic-reports/${currentReport.id}`,
         );
         if (alive) {
-          setReport(response.data);
+          if (pendingHindi && response.data.status === "ready" && !response.data.content_hi && !["processing", "ready"].includes(response.data.hindi_status) && !hindiStarting.current) {
+            hindiStarting.current = true;
+            try {
+              const translated = await createAstrology(`deep-vedic-reports/${response.data.id}/hindi`);
+              if (alive) setReport(translated);
+            } finally {
+              hindiStarting.current = false;
+              if (alive) setPendingHindi(false);
+            }
+          } else setReport(response.data);
           if (response.data.status === "ready") refreshHistory();
         }
       } catch (cause) {
@@ -75,12 +87,14 @@ export default function DeepVedicReports() {
       alive = false;
       window.clearInterval(timer);
     };
-  }, [selected, currentReport?.id, currentReport?.status, refreshHistory]);
+  }, [selected, currentReport?.id, currentReport?.status, currentReport?.hindi_status, language, pendingHindi, refreshHistory]);
 
   const open = (item) => {
     setSelected(item);
     setReport(null);
     setShowLogin(false);
+    setLanguage("en");
+    setPendingHindi(false);
     setError("");
   };
 
@@ -90,6 +104,7 @@ export default function DeepVedicReports() {
       return;
     }
     setBusy(true);
+    setPendingHindi(language === "hi");
     setError("");
     try {
       const data = await createAstrology("deep-vedic-reports", {
@@ -99,7 +114,25 @@ export default function DeepVedicReports() {
       refreshHistory();
     } catch (cause) {
       setError(astrologyError(cause));
+      setPendingHindi(false);
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const prepareHindi = async () => {
+    if (hindiStarting.current) return;
+    hindiStarting.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const data = await createAstrology(`deep-vedic-reports/${currentReport.id}/hindi`);
+      setReport(data);
+      refreshHistory();
+    } catch (cause) {
+      setError(astrologyError(cause));
+    } finally {
+      hindiStarting.current = false;
       setBusy(false);
     }
   };
@@ -112,12 +145,12 @@ export default function DeepVedicReports() {
       const complete = currentReport.content
         ? currentReport
         : (await fetchAstrology(`deep-vedic-reports/${currentReport.id}`)).data;
-      const blob = await createDeepVedicPdf(complete);
+      const blob = await createDeepVedicPdf(complete, language);
       const url = URL.createObjectURL(blob);
       if (download) {
         const link = document.createElement("a");
         link.href = url;
-        link.download = `${selected.slug}-${
+        link.download = `${selected.slug}-${language}-${
           complete.birth_snapshot?.name || "astrotring"
         }.pdf`;
         link.click();
@@ -264,8 +297,18 @@ export default function DeepVedicReports() {
                   {error}
                 </p>
               )}
+              <fieldset className="flex flex-wrap items-center gap-2" aria-label="PDF language">
+                <legend className="mb-2 text-sm font-semibold text-slate-900">PDF language</legend>
+                {[["en", "English"], ["hi", "हिंदी"]].map(([value, label]) => (
+                  <button key={value} type="button" onClick={() => { setLanguage(value); if (value === "en") setPendingHindi(false); }} aria-pressed={language === value} className={`min-h-10 cursor-pointer rounded-full border px-4 text-sm font-semibold ${language === value ? "border-amber-500 bg-amber-100 text-amber-950" : "border-slate-200 bg-white text-slate-600 hover:border-amber-300"}`}>{label}</button>
+                ))}
+              </fieldset>
               <div className="flex flex-wrap gap-2">
-                {currentReport?.status === "ready" ? (
+                {currentReport?.status === "ready" && language === "hi" && !currentReport.content_hi && currentReport.hindi_status === "processing" ? (
+                  <p role="status" className="flex items-center gap-2 text-sm text-amber-950"><LoaderCircle className="size-4 animate-spin" /> Preparing your Hindi PDF. You can return later.</p>
+                ) : currentReport?.status === "ready" && language === "hi" && !currentReport.content_hi && currentReport.hindi_status !== "ready" ? (
+                  <button type="button" onClick={prepareHindi} disabled={busy} className="min-h-11 cursor-pointer rounded-full bg-amber-400 px-5 font-semibold text-slate-950 disabled:opacity-60">{busy ? "Starting…" : "Get Hindi PDF"}</button>
+                ) : currentReport?.status === "ready" ? (
                   <>
                     <button
                       type="button"
