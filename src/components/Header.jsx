@@ -175,6 +175,12 @@ const Header = () => {
     path: "/chat/all-ai-astrologer",
   }];
 
+  const reportsData = [
+    { label: "Marriage Match", path: "/marriage-match" },
+    { label: "Personalized Yearly Forecast", path: "/astrology-reports" },
+    { label: "Deep Vedic Reports", path: "/deep-vedic-reports" },
+  ];
+
 
   const navigationItems = useMemo(
     () => [
@@ -189,6 +195,12 @@ const Header = () => {
         path: "/chat/all-ai-astrologer",
         hasmenu: true,
         menu: aiAstrologersData,
+      },
+      {
+        name: "Reports",
+        path: "/deep-vedic-reports",
+        hasmenu: true,
+        menu: reportsData,
       },
 
       {
