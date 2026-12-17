@@ -5,8 +5,8 @@ export default function AstrologyToolLayout({ title, description, icon, children
   const Icon = icon;
 
   return (
-    <section aria-labelledby="astrology-tool-title" className="bg-linear-to-b from-amber-50 via-white to-white text-slate-900">
-      <div className={`mx-auto w-full ${wide ? "max-w-[94rem] px-3 pt-1 sm:px-5" : "max-w-6xl px-5 pt-6 sm:px-8 sm:pt-9"} pb-8`}>
+    <section aria-labelledby="astrology-tool-title" className="bg-linear-to-b from-white via-rose-50 to-white py-4! text-slate-900 sm:py-6!">
+      <div className={`mx-auto w-full ${wide ? "max-w-[94rem] px-3 sm:px-5" : "max-w-6xl px-5 sm:px-8"} pb-6`}>
         <Link
           to="/"
           className="group inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-medium text-slate-600 transition-colors hover:text-amber-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
@@ -15,7 +15,7 @@ export default function AstrologyToolLayout({ title, description, icon, children
           Back to home
         </Link>
 
-        <header className={`flex items-start gap-3 ${wide ? "mb-4 mt-1" : "mb-7 mt-4 sm:mb-9 sm:mt-5 sm:gap-5"}`}>
+        <header className={`flex items-start gap-3 ${wide ? "mb-4 mt-1" : "mb-5 mt-2 sm:mb-6 sm:mt-3 sm:gap-5"}`}>
           <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-amber-200 bg-amber-100 text-amber-900 sm:size-15">
             <Icon aria-hidden="true" className="size-5 sm:size-7" />
           </span>
