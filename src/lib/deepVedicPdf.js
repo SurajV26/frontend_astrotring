@@ -1,10 +1,14 @@
 import { jsPDF } from "jspdf";
-import ganeshUrl from "../assets/forecast-ganesh.svg?url";
+import { drawAstroGanesh, frameAstroPdfPage, pdfColors } from "./astroPdfTheme";
 import regularUrl from "@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-400-normal.woff2?url";
 import boldUrl from "@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-600-normal.woff2?url";
 
-const ink = "#24243e", gold = "#a57334", bottom = 266, scale = 7;
+const { ink, gold, plum, frame } = pdfColors;
+const bottom = 265, scale = 7;
 let fontPromise;
+let measureContext;
+const measuredWidths = new Map();
+const pdfCache = new Map();
 const hindiTitles = {
   "career-mastery": "करियर और दशमांश विश्लेषण", "business-aptitude": "व्यवसाय और उद्यमिता विश्लेषण",
   "job-or-business": "नौकरी या अपना व्यवसाय", "government-career": "सरकारी सेवा और करियर",
@@ -24,18 +28,28 @@ async function fonts() {
   fontPromise ??= Promise.all([
     new FontFace("Deep Hindi", `url(${regularUrl})`, { weight: "400" }).load(),
     new FontFace("Deep Hindi", `url(${boldUrl})`, { weight: "600" }).load(),
-  ]).then((faces) => faces.forEach((face) => document.fonts.add(face)));
+  ]).then((faces) => faces.forEach((face) => document.fonts.add(face))).catch((error) => {
+    fontPromise = undefined;
+    throw error;
+  });
   await fontPromise;
 }
 
 function measure(pdf, value, size, bold) {
+  const key = `${size}:${bold}:${value}`;
+  if (measuredWidths.has(key)) return measuredWidths.get(key);
+  let width;
   if (!hasUnicode(value)) {
     pdf.setFont("helvetica", bold ? "bold" : "normal"); pdf.setFontSize(size);
-    return pdf.getTextWidth(String(value));
+    width = pdf.getTextWidth(String(value));
+  } else {
+    measureContext ??= document.createElement("canvas").getContext("2d");
+    measureContext.font = `${bold ? 600 : 400} ${size * 0.3528 * scale}px "Deep Hindi", sans-serif`;
+    width = measureContext.measureText(String(value)).width / scale;
   }
-  const ctx = document.createElement("canvas").getContext("2d");
-  ctx.font = `${bold ? 600 : 400} ${size * 0.3528 * scale}px "Deep Hindi", sans-serif`;
-  return ctx.measureText(String(value)).width / scale;
+  if (measuredWidths.size > 3000) measuredWidths.clear();
+  measuredWidths.set(key, width);
+  return width;
 }
 
 function draw(pdf, value, x, y, size = 10, bold = false, color = ink, align = "left") {
@@ -72,43 +86,43 @@ function write(pdf, value, x, y, width = 164, size = 11, leading = 6, bold = fal
   lines.forEach((line, index) => draw(pdf, line, x, y + index * leading, size, bold, color));
   return y + lines.length * leading;
 }
-const heading = (pdf, value, y, size = 17) => write(pdf, value, 23, y, 164, size, size * 0.48, true, "#442f4f") + 5;
-
-async function ganeshImage() {
-  const image = new Image(); image.src = ganeshUrl; await image.decode();
-  const canvas = document.createElement("canvas"); canvas.width = 480; canvas.height = 480;
-  canvas.getContext("2d").drawImage(image, 0, 0, 480, 480);
-  return canvas.toDataURL("image/png");
-}
-function frame(pdf, report, page, language) {
-  pdf.setFillColor("#fffaf0"); pdf.rect(0, 0, 210, 297, "F");
-  pdf.setDrawColor("#f4e8d2"); pdf.setLineWidth(0.3);
-  for (const radius of [27, 43, 58]) pdf.circle(105, 148, radius);
-  pdf.setDrawColor("#c9a46a"); pdf.setLineWidth(0.45); pdf.rect(11, 11, 188, 275);
-  pdf.setLineWidth(0.18); pdf.rect(14, 14, 182, 269);
-  draw(pdf, "ASTROTRING.COM", 22, 24, 8, true, gold);
-  draw(pdf, `${report.birth_snapshot?.name || "Your"} · ${language === "hi" ? "वैदिक रिपोर्ट" : "Deep Vedic Reports"}`, 188, 24, 8, true, gold, "right");
-  pdf.line(22, 29, 188, 29); pdf.line(22, 273, 188, 273);
-  draw(pdf, String(page), 188, 280, 7, false, gold, "right");
+const heading = (pdf, value, y, size = 17) => write(pdf, value, 24, y, 162, size, size * 0.48, true, plum) + 5;
+function drawFrame(pdf, report, language) {
+  frameAstroPdfPage(pdf);
+  draw(pdf, "ASTROTRING.COM", 24, 23, 9, true, gold);
+  draw(pdf, `${report.birth_snapshot?.name || "Your"} · ${language === "hi" ? "वैदिक रिपोर्ट" : "Deep Vedic Reports"}`, 186, 23, 8, true, gold, "right");
+  pdf.setDrawColor(frame);
+  pdf.line(24, 28, 186, 28);
+  pdf.line(24, 272, 186, 272);
 }
 
 export async function createDeepVedicPdf(report, language = "en") {
   const content = language === "hi" ? report?.content_hi : report?.content;
   if (report?.status !== "ready" || content?.chapters?.length !== 10) throw new Error("The report is not ready yet.");
-  if (language === "hi") await fonts();
-  const copy = labels[language], pdf = new jsPDF({ unit: "mm", format: "a4" });
+  const cacheKey = `${report.id}:${language}`;
+  if (report.id && pdfCache.has(cacheKey)) return pdfCache.get(cacheKey);
+  if (language === "hi" || hasUnicode(JSON.stringify([report.birth_snapshot, content]))) await fonts();
+  const copy = labels[language], pdf = new jsPDF({ unit: "mm", format: "a4", compress: true, putOnlyUsedFonts: true });
+  pdf.setProperties({ title: `${report.birth_snapshot?.name || "Your"} ${report.title}`, author: "ASTROTRING.COM" });
   const name = report.birth_snapshot?.name || "Your";
-  frame(pdf, report, 1, language);
-  pdf.addImage(await ganeshImage(), "PNG", 82, 48, 46, 46);
-  let y = heading(pdf, language === "hi" ? hindiTitles[report.slug] || report.title : report.title, 119, 26);
-  y = write(pdf, language === "hi" ? `${name} के लिए वैदिक ज्योतिष रिपोर्ट` : `A Deep Vedic Report prepared for ${name}`, 23, y + 3, 164, 14, 8);
-  pdf.setDrawColor("#c9a46a"); pdf.line(59, y + 9, 151, y + 9);
-  write(pdf, language === "hi" ? "आपकी जन्म कुंडली के अनुसार · दस विस्तृत अध्याय · व्यक्तिगत मार्गदर्शन" : "According to your birth chart · Ten detailed chapters · Personal guidance", 31, y + 24, 148, 10, 6);
-  pdf.setFillColor("#fff1d8"); pdf.roundedRect(29, 185, 152, 76, 4, 4, "F");
-  draw(pdf, copy.contents, 37, 197, 11, true, "#442f4f");
-  content.chapters.forEach((chapter, index) => draw(pdf, `${String(index + 1).padStart(2, "0")}   ${clean(chapter.title)}`, 37, 205 + index * 5.2, 8.5));
+  drawFrame(pdf, report, language);
+  await drawAstroGanesh(pdf, 41, 68);
+  draw(pdf, name, 105, 124, 20, true, gold, "center");
+  let y = 139;
+  for (const line of wrap(pdf, language === "hi" ? hindiTitles[report.slug] || report.title : report.title, 150, 24, true)) {
+    draw(pdf, line, 105, y, 24, true, plum, "center");
+    y += 11;
+  }
+  draw(pdf, language === "hi" ? "व्यक्तिगत वैदिक रिपोर्ट" : "Personalized Deep Vedic Report", 105, y + 3, 12, true, gold, "center");
+  pdf.setDrawColor(frame); pdf.line(60, y + 12, 150, y + 12);
+  draw(pdf, copy.contents, 105, y + 23, 11, true, plum, "center");
+  content.chapters.forEach((chapter, index) => {
+    const column = index < 5 ? 0 : 1;
+    const row = index % 5;
+    write(pdf, `${String(index + 1).padStart(2, "0")}  ${clean(chapter.title)}`, column ? 110 : 29, y + 34 + row * 14, 72, 8.5, 4.5);
+  });
 
-  pdf.addPage(); frame(pdf, report, 2, language);
+  pdf.addPage(); drawFrame(pdf, report, language);
   y = heading(pdf, copy.overview, 46, 22);
   const birth = report.birth_snapshot || {}, chart = report.chart_snapshot || {};
   const fields = [name, birth.date, birth.time, birth.place, chart.ascendant, chart.moon_sign, chart.sun_sign, chart.nakshatra];
@@ -116,11 +130,10 @@ export async function createDeepVedicPdf(report, language = "en") {
   y = Math.max(y + 8, 179); heading(pdf, copy.personal, y, 16);
   write(pdf, language === "hi" ? "आपकी जन्म कुंडली के अनुसार, आगे के अध्याय इस विषय से जुड़े गुण, जीवन के अनुभव और निर्णयों को समझाते हैं। हर अध्याय में कुंडली के संकेत और व्यावहारिक मार्गदर्शन दिया गया है।" : "According to your birth chart, the chapters ahead explore the strengths, patterns and choices connected with this topic. Each chapter explains the chart factors and offers practical guidance.", 23, y + 16, 164, 10, 6);
 
-  let pageNumber = 2;
   content.chapters.forEach((chapter, index) => {
-    pdf.addPage(); frame(pdf, report, ++pageNumber, language);
+    pdf.addPage(); drawFrame(pdf, report, language);
     y = heading(pdf, `${String(index + 1).padStart(2, "0")}  ${clean(chapter.title)}`, 45, 19);
-    const nextPage = () => { pdf.addPage(); frame(pdf, report, ++pageNumber, language); y = heading(pdf, `${clean(chapter.title)} (${copy.continued})`, 44, 16); };
+    const nextPage = () => { pdf.addPage(); drawFrame(pdf, report, language); y = heading(pdf, `${clean(chapter.title)} (${copy.continued})`, 44, 16); };
     const section = (title) => { if (y + 18 > bottom) nextPage(); y = heading(pdf, title, y + 7, 13); };
     const paragraph = (value, size = 10.5) => {
       for (const line of wrap(pdf, clean(value), 160, size)) {
@@ -136,5 +149,15 @@ export async function createDeepVedicPdf(report, language = "en") {
     section(copy.steps);
     for (const suggestion of chapter.guidance || []) paragraph(`-  ${suggestion}`, 10);
   });
-  return pdf.output("blob");
+  const pages = pdf.getNumberOfPages();
+  for (let page = 1; page <= pages; page += 1) {
+    pdf.setPage(page);
+    draw(pdf, `${page} / ${pages}`, 186, 278, 8, false, gold, "right");
+  }
+  const blob = pdf.output("blob");
+  if (report.id) {
+    if (pdfCache.size >= 6) pdfCache.delete(pdfCache.keys().next().value);
+    pdfCache.set(cacheKey, blob);
+  }
+  return blob;
 }

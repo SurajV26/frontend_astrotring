@@ -24,7 +24,7 @@ import {
   createAstrology,
   fetchAstrology,
 } from "@/lib/personalAstrology";
-import { createDeepVedicPdf } from "@/lib/deepVedicPdf";
+import { downloadReportPdf, requestReportPdf } from "@/lib/reportPdf";
 
 const colors = [
   "from-amber-50 to-orange-50 border-amber-200",
@@ -61,12 +61,17 @@ export default function DeepVedicReports() {
     )
       return;
     let alive = true;
+    let timer;
+    const controller = new AbortController();
     const poll = async () => {
+      let delay = 4000;
       try {
         const response = await fetchAstrology(
-          `deep-vedic-reports/${currentReport.id}`,
+          `deep-vedic-reports/${currentReport.id}?compact=1`,
+          { signal: controller.signal },
         );
         if (alive) {
+          setError("");
           if (pendingHindi && response.data.status === "ready" && !response.data.content_hi && !["processing", "ready"].includes(response.data.hindi_status) && !hindiStarting.current) {
             hindiStarting.current = true;
             try {
@@ -77,16 +82,20 @@ export default function DeepVedicReports() {
               if (alive) setPendingHindi(false);
             }
           } else setReport(response.data);
-          if (response.data.status === "ready") refreshHistory();
+          if (response.data.status !== "processing" && response.data.hindi_status !== "processing") refreshHistory();
         }
       } catch (cause) {
+        delay = 10000;
         if (alive) setError(astrologyError(cause));
+      } finally {
+        if (alive) timer = window.setTimeout(poll, delay);
       }
     };
-    const timer = window.setInterval(poll, 4000);
+    timer = window.setTimeout(poll, 4000);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      controller.abort();
+      window.clearTimeout(timer);
     };
   }, [selected, currentReport?.id, currentReport?.status, currentReport?.hindi_status, language, pendingHindi, refreshHistory]);
 
@@ -140,27 +149,18 @@ export default function DeepVedicReports() {
 
   const pdfAction = async (download) => {
     const tab = download ? null : window.open("", "_blank");
+    if (tab) tab.document.body.textContent = "Preparing your PDF…";
     setPdfBusy(true);
     setError("");
     try {
-      const complete = currentReport.content
-        ? currentReport
-        : (await fetchAstrology(`deep-vedic-reports/${currentReport.id}`)).data;
-      const blob = await createDeepVedicPdf(complete, language);
-      const url = URL.createObjectURL(blob);
-      if (download) {
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `${selected.slug}-${language}-${
-          complete.birth_snapshot?.name || "astrotring"
-        }.pdf`;
-        link.click();
-      } else if (tab) {
-        tab.location.href = url;
+      const blob = await requestReportPdf("deep-vedic-reports", currentReport.id, language);
+      if (download || !tab || tab.closed) {
+        downloadReportPdf(blob, `${selected.slug}-${language}.pdf`);
       } else {
-        window.location.href = url;
+        const url = URL.createObjectURL(blob);
+        tab.location.replace(url);
+        window.setTimeout(() => URL.revokeObjectURL(url), 120000);
       }
-      window.setTimeout(() => URL.revokeObjectURL(url), 120000);
     } catch (cause) {
       if (tab) tab.close();
       setError(cause.message || "Could not prepare the PDF.");
@@ -298,7 +298,7 @@ export default function DeepVedicReports() {
                   {error}
                 </p>
               )}
-              <PdfLanguageSwitch value={language} onChange={(value) => { setLanguage(value); if (value === "en") setPendingHindi(false); }} />
+              <PdfLanguageSwitch disabled={pdfBusy || busy} value={language} onChange={(value) => { setLanguage(value); if (value === "en") setPendingHindi(false); }} />
               <div className="flex flex-wrap gap-2">
                 {currentReport?.status === "ready" && language === "hi" && !currentReport.content_hi && currentReport.hindi_status === "processing" ? (
                   <p role="status" className="flex items-center gap-2 text-sm text-amber-950"><LoaderCircle className="size-4 animate-spin" /> Preparing your Hindi PDF. You can return later.</p>
@@ -321,7 +321,7 @@ export default function DeepVedicReports() {
                       disabled={pdfBusy}
                       className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-amber-300 px-5 font-semibold text-amber-950 hover:bg-amber-50 disabled:opacity-60"
                     >
-                      <Download className="size-4" /> Download
+                      <Download className="size-4" /> {pdfBusy ? "Please wait…" : "Download"}
                     </button>
                   </>
                 ) : (

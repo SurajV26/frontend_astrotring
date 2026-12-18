@@ -1,3 +1,4 @@
+import { requestReportPdf } from "@/lib/reportPdf";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -126,16 +127,17 @@ function ForecastPdf({ report, openRequest }) {
   const [preparing, setPreparing] = useState(null);
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
-  const mounted = useRef(false);
+  const pendingPdf = useRef(null);
   const blobUrl = useRef("");
   const viewButton = useRef(null);
   const handledOpenRequest = useRef(null);
   const fileName = `${report.birth.name} Personalized Yearly Forecast ${report.year} - ${report.language}.pdf`;
 
   useEffect(() => {
-    mounted.current = true;
     return () => {
-      mounted.current = false;
+      pendingPdf.current?.abort();
+      pendingPdf.current = null;
+      handledOpenRequest.current = null;
       if (blobUrl.current) URL.revokeObjectURL(blobUrl.current);
     };
   }, []);
@@ -146,27 +148,26 @@ function ForecastPdf({ report, openRequest }) {
       return;
     }
 
-    setPreparing(0);
+    if (pendingPdf.current) return;
+    const controller = new AbortController();
+    pendingPdf.current = controller;
+    setPreparing(true);
     setError("");
     try {
-      const { createYearlyForecastPdf } = await import(
-        "@/lib/yearlyForecastPdf"
-      );
-      const pdf = await createYearlyForecastPdf(report, (month) => {
-        if (mounted.current) setPreparing(month);
-      });
-      if (!mounted.current) return;
-
-      blobUrl.current = URL.createObjectURL(pdf.output("blob"));
+      const blob = await requestReportPdf("yearly-reports", report.id, report.language, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      blobUrl.current = URL.createObjectURL(blob);
       setUrl(blobUrl.current);
       setViewerOpen(true);
-    } catch {
-      if (mounted.current)
-        setError("Could not prepare the PDF. Please try again.");
+    } catch (error) {
+      if (!controller.signal.aborted) setError(error.message);
     } finally {
-      if (mounted.current) setPreparing(null);
+      if (pendingPdf.current === controller) {
+        pendingPdf.current = null;
+        setPreparing(null);
+      }
     }
-  }, [report]);
+  }, [report.id, report.language]);
 
   useEffect(() => {
     if (openRequest?.id === report.id && handledOpenRequest.current !== openRequest.token) {
@@ -203,8 +204,7 @@ function ForecastPdf({ report, openRequest }) {
       </div>
       {preparing !== null && (
         <p role="status" className="mt-3 text-sm text-slate-600">
-          Formatting the forecast PDF · {preparing} of 12 monthly sections
-          <progress className="mt-2 block h-2 w-full accent-amber-600" aria-label="Monthly PDF sections formatted" value={preparing} max={12} />
+          <LoaderCircle className="mr-2 inline size-4 animate-spin" /> Preparing your {report.year} PDF…
         </p>
       )}
       {error && (
@@ -283,7 +283,7 @@ function YearlyReports() {
       ? submitted.id
       : history.find((item) => item.year === year)?.id;
   const saved = useAstrologyQuery(
-    reportId ? `yearly-reports/${reportId}?language=${language}` : null,
+    reportId ? `yearly-reports/${reportId}?language=${language}&compact=1` : null,
   );
   const report =
     saved.data?.data ??
@@ -386,6 +386,7 @@ function YearlyReports() {
                   value={year}
                   disabled={requesting}
                   onChange={(event) => {
+                    setOpenRequest(null);
                     setChosenYear(Number(event.target.value));
                     setError("");
                   }}
@@ -398,7 +399,7 @@ function YearlyReports() {
                   ))}
                 </select>
               </label>
-              <PdfLanguageSwitch value={language} disabled={requesting} onChange={(code) => { setLanguage(code); setError(""); }} />
+              <PdfLanguageSwitch value={language} disabled={requesting} onChange={(code) => { setOpenRequest(null); setLanguage(code); setError(""); }} />
             </div>
 
             {error && (
@@ -436,7 +437,7 @@ function YearlyReports() {
               />
             )}
             {pending && startRequest?.id === report.id && startRequest.error && <p role="alert" className="mt-2 text-sm text-red-800">{startRequest.error}</p>}
-            {report?.content && (
+            {report?.stage === "ready" && (
               <>
                 <p className="mb-4 text-sm text-slate-700">
                   <strong className="mr-2 text-emerald-700">100%</strong>
@@ -450,7 +451,7 @@ function YearlyReports() {
                 />
               </>
             )}
-            {!pending && !report?.content && !(reportId && !report) && (
+            {!pending && report?.stage !== "ready" && !(reportId && !report) && (
               <>
                 {report?.stage === "failed" && (
                   <p role="alert" className="mb-3 text-sm text-red-800">
@@ -512,7 +513,7 @@ function YearlyReports() {
                     onClick={() => {
                       setChosenYear(item.year);
                       setError("");
-                      setOpenRequest({ id: item.id, token: crypto.randomUUID() });
+                      setOpenRequest({ id: item.id, token: {} });
                       selectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
                     }}
                     className="flex min-h-10 w-full cursor-pointer items-center justify-between rounded-xl px-3 text-left text-sm font-semibold text-slate-800 hover:bg-amber-100 aria-pressed:bg-white aria-pressed:text-amber-950"

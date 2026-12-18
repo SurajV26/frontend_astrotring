@@ -1,3 +1,4 @@
+import { downloadReportPdf, requestReportPdf } from "@/lib/reportPdf";
 import { doshaReading, gunaReading } from "@/lib/marriageMatchResult";
 import { useState } from "react";
 import { motion as Motion, MotionConfig } from "framer-motion";
@@ -26,7 +27,7 @@ const actionClass =
   "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-200 px-3 text-sm font-semibold text-amber-950 hover:bg-amber-50 focus-visible:outline-amber-700 disabled:cursor-default disabled:opacity-70";
 const partnerCard = ["border-indigo-200 bg-indigo-50/45", "border-rose-200 bg-rose-50/45"];
 
-export default function MarriageMatchResult({ summary, saved, save }) {
+export default function MarriageMatchResult({ summary, saved, save, matchId }) {
   const [notice, setNotice] = useState("");
   const [copyText, setCopyText] = useState("");
   const [downloading, setDownloading] = useState(false);
@@ -65,11 +66,10 @@ export default function MarriageMatchResult({ summary, saved, save }) {
     setDownloading(true);
     setNotice("");
     try {
-      const { createMarriageMatchPdf } = await import("@/lib/yearlyForecastPdf");
-      const pdf = await createMarriageMatchPdf(summary, language);
-      pdf.save(`astrotring-marriage-match-${language}.pdf`);
-    } catch {
-      setNotice("Could not prepare the PDF. Please try again.");
+      const blob = await requestReportPdf("marriage-matches", matchId, language, { summary });
+      downloadReportPdf(blob, `astrotring-marriage-match-${language}.pdf`);
+    } catch (error) {
+      setNotice(error.message);
     } finally {
       setDownloading(false);
     }

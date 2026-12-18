@@ -246,7 +246,7 @@ function MarriageMatches({ hasAccount }) {
           )}
           {summary && (
             <div ref={resultRef} tabIndex={-1} className="min-w-0 scroll-mt-28 outline-none">
-              <MarriageMatchResult key={resultKey} summary={summary} saved={savedLabel} save={saveOnDevice} />
+              <MarriageMatchResult key={resultKey} matchId={hasAccount ? match?.id : null} summary={summary} saved={savedLabel} save={saveOnDevice} />
             </div>
           )}
         </div>
