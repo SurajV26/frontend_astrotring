@@ -23,7 +23,7 @@ export default function BlogCard({ blog }) {
   return (
     <Link to={`/blogs/${blog.slug}`}>
       <Card className="overflow-hidden hover:shadow-xl transition">
-        <div className="relative h-[200px]">
+        <div className="relative h-[300px]">
           <img
             src={blog.img}
             alt={blog.title}
