@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import { gunaReading, doshaReading } from "./marriageMatchResult";
 import { hindiFactor, hindiTerm } from "./matchHindi";
-import ganeshUrl from "../assets/forecast-ganesh.svg?url";
+import { drawAstroGanesh, frameAstroPdfPage, pdfColors } from "./astroPdfTheme";
 import { monthlyReading } from "./monthlyReading";
 import regularFont from "@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-400-normal.woff2?url";
 import boldFont from "@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-600-normal.woff2?url";
@@ -11,13 +11,8 @@ import {
   forecastMonthName,
 } from "@/lib/forecastLanguage";
 
-const ink = "#27223a";
-const plum = "#3e2947";
-const gold = "#956831";
-const frame = "#c6a36f";
-const light = "#fff9ec";
+const { ink, plum, gold, frame } = pdfColors;
 const pageWidth = 210;
-const pageHeight = 297;
 const margin = 24;
 const columnWidth = pageWidth - margin * 2;
 const bottom = 265;
@@ -57,49 +52,6 @@ function loadFonts() {
   return fontRequest;
 }
 
-function star(doc, x, y, size) {
-  doc.lines(
-    [
-      [size, size],
-      [-size, size],
-      [-size, -size],
-      [size, -size],
-    ],
-    x,
-    y - size,
-    [1, 1],
-    "S",
-    true,
-  );
-}
-
-function framePage(doc) {
-  doc.setFillColor(light);
-  doc.rect(0, 0, pageWidth, pageHeight, "F");
-  constellation(doc, pageWidth / 2, pageHeight / 2);
-  doc.setDrawColor(frame);
-  doc.setLineWidth(0.5);
-  doc.rect(10, 10, 190, 277);
-  doc.setLineWidth(0.2);
-  doc.rect(13, 13, 184, 271);
-}
-
-function constellation(doc, x, y) {
-  doc.setDrawColor("#f4e8cf");
-  doc.setLineWidth(0.35);
-  for (const radius of [28, 44, 58]) doc.circle(x, y, radius);
-  for (let step = 0; step < 12; step += 1) {
-    const angle = (step * Math.PI) / 6;
-    const dx = 2 * Math.cos(angle);
-    const dy = 2 * Math.sin(angle);
-    doc.line(x + dx * 22, y + dy * 22, x + dx * 27, y + dy * 27);
-    doc.circle(x + dx * 17, y + dy * 17, 0.7);
-  }
-  star(doc, x, y, 16);
-  star(doc, x, y, 8);
-  star(doc, x - 74, y - 34, 4);
-  star(doc, x + 74, y + 32, 4);
-}
 
 class ForecastPages {
   constructor(doc, report, language) {
@@ -111,7 +63,7 @@ class ForecastPages {
 
   page(title, first = false) {
     if (!first) this.doc.addPage();
-    framePage(this.doc);
+    frameAstroPdfPage(this.doc);
     this.y = 40;
     this.textAt("ASTROTRING.COM", margin, 23, {
       size: 9,
@@ -271,15 +223,6 @@ class ForecastPages {
   }
 }
 
-async function drawGanesh(doc, top, size) {
-  const ganesh = new Image();
-  ganesh.src = ganeshUrl;
-  await ganesh.decode();
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 960;
-  canvas.getContext("2d").drawImage(ganesh, 0, 0, 960, 960);
-  doc.addImage(canvas.toDataURL("image/png"), "PNG", (pageWidth - size) / 2, top, size, size);
-}
 
 export async function createYearlyForecastPdf(report, onPage) {
   const language = report.language ?? "en";
@@ -302,7 +245,7 @@ export async function createYearlyForecastPdf(report, onPage) {
   const copy = book.copy;
 
   book.page(null, true);
-  await drawGanesh(doc, 41, 68);
+  await drawAstroGanesh(doc, 41, 68);
   book.y = 120;
   book.write(birth.name, {
     size: 20,
@@ -525,7 +468,7 @@ export async function createMarriageMatchPdf(summary, language = "en") {
     book.y += 3;
   };
   book.page(null, true);
-  await drawGanesh(doc, 33, 50);
+  await drawAstroGanesh(doc, 33, 50);
   const center = { bold: true, align: "center" };
   book.y = 90;
   book.write(title, { ...center, size: 17, color: gold, gap: 3 });
